@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microsoft To Do Clone</title>
+    <script src="https://tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cloudflare.com">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .sidebar-item:hover { background-color: #f3f4f6; }
+        .sidebar-item.active { background-color: #eff6ff; color: #2563eb; border-left: 3px solid #2563eb; }
+        .task-item:hover .delete-btn { opacity: 1; }
+        .done-text { text-decoration: line-through; color: #9ca3af; }
+        .custom-checkbox { width: 20px; height: 20px; border: 1px solid #9ca3af; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .custom-checkbox.checked { background-color: #2563eb; border-color: #2563eb; }
+    </style>
+</head>
+<body class="bg-gray-50 flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR (Links) -->
+    <div class="w-72 bg-white border-r flex flex-col pt-4">
+        <div class="px-6 mb-6 flex items-center gap-3">
+            <div class="w-8 h-8 bg-blue-600 rounded flex items-center justify-center text-white">
+                <i class="fas fa-check-double text-sm"></i>
+            </div>
+            <span class="font-semibold text-gray-700 text-lg">To Do</span>
+        </div>
+
+        <nav id="listNav" class="flex-grow overflow-y-auto">
+            <!-- Listen werden hier geladen -->
+        </nav>
+
+        <button onclick="createNewList()" class="p-4 flex items-center gap-3 text-blue-600 hover:bg-gray-100 border-t transition">
+            <i class="fas fa-plus"></i>
+            <span class="font-medium">Neue Liste</span>
+        </button>
+    </div>
+
+    <!-- MAIN CONTENT (Rechts) -->
+    <div class="flex-grow flex flex-col relative">
+        <!-- Header Bereich -->
+        <div id="headerBg" class="bg-blue-600 p-8 text-white transition-all duration-500">
+            <div class="max-w-3xl mx-auto flex justify-between items-end">
+                <div>
+                    <h2 id="listTitle" class="text-3xl font-bold mb-1 cursor-pointer" onclick="renameCurrentList()">Mein Tag</h2>
+                    <p id="currentDate" class="text-blue-100 opacity-90"></p>
+                </div>
+                <div class="flex gap-4 mb-2">
+                    <button onclick="renameCurrentList()" title="Liste umbenennen"><i class="fas fa-edit"></i></button>
+                    <button onclick="deleteCurrentList()" title="Liste löschen"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Aufgaben Liste -->
+        <div class="flex-grow overflow-y-auto p-4 flex justify-center">
+            <div class="w-full max-w-3xl">
+                <!-- Eingabefeld (Wie MS To Do schwebend) -->
+                <div class="bg-white rounded shadow-sm border p-4 mb-4 flex items-center gap-4 focus-within:shadow-md transition">
+                    <i class="fas fa-plus text-blue-600"></i>
+                    <input type="text" id="taskInput" placeholder="Aufgabe hinzufügen" class="w-full outline-none text-gray-700">
+                    <button onclick="addTask()" class="text-blue-600 font-semibold text-sm">Hinzufügen</button>
+                </div>
+
+                <div id="taskItemsContainer" class="space-y-1">
+                    <!-- Aufgaben landen hier -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let state = JSON.parse(localStorage.getItem('msTodoState')) || {
+            lists: [
+                { id: '1', name: 'Mein Tag', icon: 'fa-sun', tasks: [] },
+                { id: '2', name: 'Geplant', icon: 'fa-calendar-alt', tasks: [] },
+                { id: '3', name: 'Aufgaben', icon: 'fa-home', tasks: [] }
+            ],
+            activeId: '1'
+        };
+
+        function save() {
+            localStorage.setItem('msTodoState', JSON.stringify(state));
+            render();
+        }
+
+        function createNewList() {
+            const name = prompt("Listenname:");
+            if (!name) return;
+            const id = Date.now().toString();
+            state.lists.push({ id, name, icon: 'fa-list-ul', tasks: [] });
+            state.activeId = id;
+            save();
+        }
+
+        function addTask() {
+            const input = document.getElementById('taskInput');
+            if (!input.value) return;
+            const list = state.lists.find(l => l.id === state.activeId);
+            list.tasks.push({ id: Date.now(), text: input.value, completed: false });
+            input.value = '';
+            save();
+        }
+
+        function toggleTask(taskId) {
+            const list = state.lists.find(l => l.id === state.activeId);
+            const task = list.tasks.find(t => t.id === taskId);
+            task.completed = !task.completed;
+            save();
+        }
+
+        function renameCurrentList() {
+            const list = state.lists.find(l => l.id === state.activeId);
+            const newName = prompt("Liste umbenennen:", list.name);
+            if (newName) { list.name = newName; save(); }
+        }
+
+        function deleteCurrentList() {
+            if (state.lists.length <= 1) return;
+            if (confirm("Liste löschen?")) {
+                state.lists = state.lists.filter(l => l.id !== state.activeId);
+                state.activeId = state.lists[0].id;
+                save();
+            }
+        }
+
+        function render() {
+            // Sidebar
+            const nav = document.getElementById('listNav');
+            nav.innerHTML = '';
+            state.lists.forEach(list => {
+                const item = document.createElement('div');
+                item.className = `sidebar-item px-6 py-3 cursor-pointer flex items-center gap-4 transition ${list.id === state.activeId ? 'active' : ''}`;
+                item.innerHTML = `<i class="fas ${list.icon} w-5 text-center"></i> <span class="text-sm font-medium">${list.name}</span>`;
+                item.onclick = () => { state.activeId = list.id; save(); };
+                nav.appendChild(item);
+            });
+
+            // Content
+            const activeList = state.lists.find(l => l.id === state.activeId);
+            document.getElementById('listTitle').innerText = activeList.name;
+            
+            const taskContainer = document.getElementById('taskItemsContainer');
+            taskContainer.innerHTML = '';
+            activeList.tasks.forEach(t => {
+                const div = document.createElement('div');
+                div.className = "task-item bg-white p-4 rounded border-b flex items-center justify-between group";
+                div.innerHTML = `
+                    <div class="flex items-center gap-4 cursor-pointer flex-grow" onclick="toggleTask(${t.id})">
+                        <div class="custom-checkbox ${t.completed ? 'checked' : ''}">
+                            ${t.completed ? '<i class="fas fa-check text-[10px] text-white"></i>' : ''}
+                        </div>
+                        <span class="${t.completed ? 'done-text' : 'text-gray-700'}">${t.text}</span>
+                    </div>
+                `;
+                taskContainer.appendChild(div);
+            });
+        }
+
+        // Datum setzen
+        document.getElementById('currentDate').innerText = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+        
+        // Enter-Key
+        document.getElementById('taskInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') addTask(); });
+
+        render();
+    </script>
+</body>
+</html>
